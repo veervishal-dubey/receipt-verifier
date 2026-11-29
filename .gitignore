@@ -1,0 +1,6 @@
+build/
+*.exe
+*.obj
+*.pdb
+*.key
+keys/

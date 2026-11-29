@@ -1,0 +1,1 @@
+Offline verifiable tamper evident donation receipts for Section 80G Charities.
