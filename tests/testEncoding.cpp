@@ -86,6 +86,17 @@ int main() {
         threwLengthError = true;
     }
     assert(threwLengthError);
+
+    // check 7: check financial year as yyyy-yy with the second year as successor of first
+    Receipt r4 = makeSample();
+    r4.financialYear = "2026-28";
+    bool threwYearError = false;
+    try{
+        (void)encodeReceipt(r4);
+    } catch(const invalid_argument&){
+        threwYearError = true;
+    }
+    assert(threwYearError);
     cout << "all encoding checks passed\n";
     return 0;
 }

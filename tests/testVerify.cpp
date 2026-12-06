@@ -35,10 +35,15 @@ int main()
     crypto_sign_detached(sig.data(), nullptr, encoded.data(), encoded.size(), sk.data());
     sodium_memzero(sk.data(), sk.size());
 
+    int total = 0;
     int failed = 0;
-    auto check = [&](const std::string &name, const VerifyResult &res, bool expectedValid)
+    auto check = [&](const std::string &name, const VerifyResult &res, bool expectedValid, bool expectEncodingRejection = false)
     {
-        if (res.valid == expectedValid)
+        total++;
+        bool isEncodingFailure = res.reason.find("encoding failed") != std::string::npos;
+        bool ok = (res.valid == expectedValid) && (isEncodingFailure == expectEncodingRejection);
+
+        if (ok)
         {
             std::cout << "[PASS] " << name << " -> " << res.reason << "\n";
         }
@@ -88,6 +93,15 @@ int main()
     r7.section = "80GGC";
     check("Tamper section", verifyReceipt(r7, sig, pk), false);
 
-    std::cout << "\nSummary: " << (9 - failed) << "/9 tests passed.\n";
+    // Tests 10-11: malformed financialYear must be rejected by encoding
+    Receipt r8 = validReceipt;
+    r8.financialYear = "2026-2027";
+    check("Malformed financialYear", verifyReceipt(r8, sig, pk), false, true);
+
+    Receipt r9 = validReceipt;
+    r9.financialYear = "2026-28"; // second year should be 27
+    check("Inconsistent financialYear", verifyReceipt(r9, sig, pk), false, true);
+
+    std::cout << "\nSummary: " << (total - failed) << "/" << total << " tests passed.\n";
     return failed == 0 ? 0 : 1;
 }

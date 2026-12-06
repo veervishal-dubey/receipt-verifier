@@ -21,6 +21,7 @@ Errors:
   - section not "80G" or "80GGC": reject (invalid_argument)
   - ASCII-only fields containing non-ASCII bytes: reject (length_error)
   - Any string longer than UINT32_MAX bytes: reject (length_error)
+  - financialYear not yyyy-yy, or second year not first year + 1: reject (invalid_argument)
 
 Non-goals:
   - Date validity (e.g. 2026-13-45) is the caller's responsibility, not checked by the encoder.
