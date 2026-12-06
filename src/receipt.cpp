@@ -3,8 +3,24 @@
 #include <iostream>
 #include <sodium.h>
 #include <stdexcept>
+#include <cctype>
 using namespace std;
 
+// helper to check valid financial years
+
+static bool isValidFinancialYear(const std::string &fy)
+{
+    if (fy.size() != 7 || fy[4] != '-')
+        return false;
+    for (std::size_t i : {0, 1, 2, 3, 5, 6})
+    {
+        if (!std::isdigit(static_cast<unsigned char>(fy[i])))
+            return false;
+    }
+    int start = std::stoi(fy.substr(0, 4));
+    int end = std::stoi(fy.substr(5, 2));
+    return end == (start + 1) % 100;
+}
 // helper functions to convert uint32_t to bigendian
 // big endian conversion: right shift by ((n-1)*8) and mask with 0xFF
 void appendUint32BE(uint32_t value, vector <uint8_t> &bytes){
@@ -79,6 +95,11 @@ vector <uint8_t> encodeReceipt(const Receipt &receipt){
     {
         throw length_error("Some of the fields exceed 128 bytes.");
         return {};
+    }
+
+    if (!isValidFinancialYear(financialYear))
+    {
+        throw invalid_argument("financialYear must be yyyy-yy with the second year following the first");
     }
 
     // encode the reciept into the output vector
