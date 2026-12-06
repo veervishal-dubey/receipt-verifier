@@ -129,14 +129,14 @@ Using `makeSample()` from [`tests/testEncoding.cpp`](../tests/testEncoding.cpp):
 
 ## 6. Proposal Attribute Claims & Threat Model Alignment
 
-A complete adversary analysis, proposal attribute-claim audit (`C-1` to `C-8`), non-goals list, and 12-item **Threat-to-Defence & Tamper-Test Traceability Matrix (`T-01` to `T-12`)** are maintained in [`docs/threat-model.md`](threat-model.md).
+A complete adversary analysis, proposal attribute-claim audit (`C-1` to `C-8`), non-goals list, and **Threat-to-Defence & Tamper-Test Traceability Matrix (`T-00` to `T-12`)** are maintained in [`docs/threat-model.md`](threat-model.md).
 
 Key takeaways from the audit:
 - **What is verified in current repo code:**
   - `src/main.cpp` demonstrates Ed25519 key generation, detached signing, positive verification, negative tamper rejection (`"Hello!"` → `"Hallo!"`), return-code checks, and `sodium_memzero()` cleanup.
   - `tests/testEncoding.cpp` verifies 6 structural properties of `encodeReceipt()`: `"CR-v1"` prefix, determinism, length-prefix boundary collision resistance (`"AB"+"C"` vs `"A"+"BC"`), 4-byte BE length encoding, 8-byte BE `amountPaise` offset, and `donationDate` length exception.
-- **What requires verification against Person C's tamper tests:**
-  - End-to-end tests that sign `encodeReceipt()` output with `crypto_sign_detached()` and assert `crypto_sign_verify_detached() != 0` across single-byte/bit mutations of every `Receipt` field (`T-01`–`T-05`), signature bit-flips (`T-06`), wrong public key (`T-07`), boundary-swap signature checks (`T-08`), version-tag tampering/truncation (`T-09`), and section/ASCII encoder rejections (`T-10`).
+- **What requires verification against Person C's `src/verify.cpp` and `tests/testVerify.cpp`:**
+  - `verifyReceipt(const Receipt&, signature, publicKey) -> result` (returning accept or reject with a reason) accepting a valid receipt (`T-00`), rejecting a wrong public key (`T-07`), rejecting separate mutations of all 7 `Receipt` fields (`T-01`–`T-05`), and recommended checks for signature bit-flips (`T-06`), boundary-swap signatures (`T-08`), `"CR-v1"` payload/tag tampering (`T-09`), and encoder error handling inside `verifyReceipt()` (`T-10`).
 
 ---
 
@@ -164,7 +164,7 @@ In the team's earlier PoC evaluation (Ubuntu 24.04, `g++ 13.3.0`, `libsodium 1.0
 
 ## 8. Future Roadmap & Conclusion
 
-1. **Immediate (within 20-day scope):** Integrate `encodeReceipt()` with split `sign` and `verify` CLI commands, persistent password-encrypted charity keys (`crypto_pwhash` + `crypto_secretbox`), and Person C's full `CR-v1` tamper test suite (`T-01`–`T-10`).
+1. **Immediate (within 20-day scope):** Integrate `encodeReceipt()` with split `sign` and `verify` CLI commands, persistent password-encrypted charity keys (`crypto_pwhash` + `crypto_secretbox`), and Person C's `src/verify.cpp` / `tests/testVerify.cpp` suite (`T-00`–`T-10`).
 2. **Short Term:** Implement the local SQLite Claimed-ID store (`T-11`) with atomic `UNIQUE` enforcement and complete `donorName` NFC normalization.
 3. **Long Term (External / Production):** Establish a trusted charity public-key registry (PKI/revocation), evaluate keyed-hash Supabase synchronization for multi-node verification, and add X25519 + AEAD encryption if donor confidentiality is mandated.
 
