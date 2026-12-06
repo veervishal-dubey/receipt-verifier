@@ -132,29 +132,30 @@ Using `makeSample()` from [`tests/testEncoding.cpp`](../tests/testEncoding.cpp):
 A complete adversary analysis, proposal attribute-claim audit (`C-1` to `C-8`), non-goals list, and **Threat-to-Defence & Tamper-Test Traceability Matrix (`T-00` to `T-12`)** are maintained in [`docs/threat-model.md`](threat-model.md).
 
 Key takeaways from the audit:
-- **What is verified in current repo code:**
+- **What is implemented across `main` and `feature/verification`:**
   - `src/main.cpp` demonstrates Ed25519 key generation, detached signing, positive verification, negative tamper rejection (`"Hello!"` → `"Hallo!"`), return-code checks, and `sodium_memzero()` cleanup.
-  - `tests/testEncoding.cpp` verifies 6 structural properties of `encodeReceipt()`: `"CR-v1"` prefix, determinism, length-prefix boundary collision resistance (`"AB"+"C"` vs `"A"+"BC"`), 4-byte BE length encoding, 8-byte BE `amountPaise` offset, and `donationDate` length exception.
-- **What requires verification against Person C's `src/verify.cpp` and `tests/testVerify.cpp`:**
-  - `verifyReceipt(const Receipt&, signature, publicKey) -> result` (returning accept or reject with a reason) accepting a valid receipt (`T-00`), rejecting a wrong public key (`T-07`), rejecting separate mutations of all 7 `Receipt` fields (`T-01`–`T-05`), and recommended checks for signature bit-flips (`T-06`), boundary-swap signatures (`T-08`), `"CR-v1"` payload/tag tampering (`T-09`), and encoder error handling inside `verifyReceipt()` (`T-10`).
+  - `tests/testEncoding.cpp` checks 6 structural properties of `encodeReceipt()`: `"CR-v1"` prefix, determinism, length-prefix boundary collision resistance (`"AB"+"C"` vs `"A"+"BC"`), 4-byte BE length encoding, 8-byte BE `amountPaise` offset, and `donationDate` length exception.
+  - `feature/verification` (`src/verify.hpp`, `src/verify.cpp`, `tests/testVerify.cpp`) implements `verifyReceipt(const Receipt&, signature, publicKey) -> VerifyResult` with 64B signature / 32B public-key length guards, `encodeReceipt()` exception catching, and 9 tests covering valid acceptance (`T-00`), wrong public key rejection (`T-07`), and separate tampering of all 7 `Receipt` fields (`T-01`–`T-05`).
+- **Recommended follow-up tests & execution:**
+  - Compile and execute `tests/testEncoding.cpp` and `tests/testVerify.cpp` on MSYS2 UCRT64 (`g++` + `libsodium`) when merging `feature/verification` into `main`, and optionally add explicit tests in `tests/testVerify.cpp` for signature bit-flips/bad lengths (`T-06`), boundary-swap signature mismatch (`T-08`), and unencodable `Receipt` error returns (`T-10`).
 
 ---
 
 ## 7. Implementation Status, Prior PoC Benchmarks & Code Observations
 
-### 7.1 Current Branch Status (`main` + `feature/encoding`)
-- `src/main.cpp` currently remains a self-contained Ed25519 PoC (`"Hello!"`) and does not yet invoke `encodeReceipt()` or provide split `sign` / `verify` CLI subcommands with persistent keys.
-- `src/receipt.cpp` implements `encodeReceipt()` for `CR-v1`, while UTF-8 NFC normalization for `donorName` is documented as pending in `docs/receipt-format.md`.
-- The Claimed-ID store (local file / SQLite) is specified architecturally and not yet implemented in C++.
+### 7.1 Current Branch Status (`main` + `feature/verification`)
+- `main` already includes `CR-v1` encoding (`src/receipt.hpp`, `src/receipt.cpp`, `tests/testEncoding.cpp`), the PoC demo (`src/main.cpp`), and the documentation suite (`docs/`).
+- `feature/verification` (`0d81ab8`) adds `src/verify.hpp`, `src/verify.cpp`, and `tests/testVerify.cpp` (ready for compilation/testing and PR merge into `main`).
+- Split `sign` / `verify` CLI subcommands with persistent keys, UTF-8 NFC normalization for `donorName`, and the Claimed-ID store (local file / SQLite) remain next-step deliverables.
 
 ### 7.2 Prior PoC Experimental Results (Reference Baseline)
 In the team's earlier PoC evaluation (Ubuntu 24.04, `g++ 13.3.0`, `libsodium 1.0.18`, `-O2` on a 2.1 GHz Intel Xeon, testing the 80-line Ed25519 core):
 - Exhaustive single-bit tampering rejected **48 of 48** single-bit message mutations (`"Hello!"`) and **512 of 512** single-bit signature mutations, as well as verification under a fresh wrong public key.
 - Average per-call timings over 10,000 iterations were **19.5 µs** (keygen), **20.1 µs** (sign), and **55.4 µs** (verify), corresponding to ~18,000 verifications/sec per core.
-- *(Note: These baseline measurements apply to the Ed25519 primitive PoC; fresh timings and bit-flip tests over 81-byte `CR-v1` payloads remain to be executed once Person C's tamper suite is merged.)*
+- *(Note: These baseline measurements apply to the Ed25519 primitive PoC; local MSYS2 test execution of `tests/testEncoding.cpp` and `tests/testVerify.cpp` should be recorded after merging `feature/verification`.)*
 
 ### 7.3 Code-Level Hardening Recommendations (`src/main.cpp` & `src/receipt.cpp`)
-1. **Matching key-size constant:** `src/main.cpp` allocates `secretKey` with `crypto_sign_ed25519_SECRETKEYBYTES` while calling `crypto_sign_keypair()`; use `crypto_sign_SECRETKEYBYTES` consistently.
+1. **Matching key-size constant:** `src/main.cpp` allocates `secretKey` with `crypto_sign_ed25519_SECRETKEYBYTES` while calling `crypto_sign_keypair()`; use `crypto_sign_SECRETKEYBYTES` consistently (already followed in `tests/testVerify.cpp`).
 2. **Swappable heap & exception safety:** `std::vector` heap memory can be paged to swap. Use `sodium_malloc()` / `sodium_mlock()` wrapped in an RAII destructor that calls `sodium_memzero()` even on exceptions.
 3. **Standard exit codes & headers:** Replace `-1` exit returns with `EXIT_FAILURE`, add explicit `#include <string>` in `src/main.cpp`, and fix minor stdout typos (`"succesful"`, `"verififed"`).
 4. **Unused header & error wording in `src/receipt.cpp`:** Remove unused `#include <sodium.h>` / `#include <iostream>` if not needed in encoding-only builds, and clarify the non-ASCII error string (`"Some of the fields exceed 128 bytes."` currently triggers on any byte `>= 128`).
@@ -164,7 +165,7 @@ In the team's earlier PoC evaluation (Ubuntu 24.04, `g++ 13.3.0`, `libsodium 1.0
 
 ## 8. Future Roadmap & Conclusion
 
-1. **Immediate (within 20-day scope):** Integrate `encodeReceipt()` with split `sign` and `verify` CLI commands, persistent password-encrypted charity keys (`crypto_pwhash` + `crypto_secretbox`), and Person C's `src/verify.cpp` / `tests/testVerify.cpp` suite (`T-00`–`T-10`).
+1. **Immediate (within 20-day scope):** Merge `feature/verification`, run `tests/testEncoding.cpp` and `tests/testVerify.cpp` on MSYS2 UCRT64, and integrate `encodeReceipt()` + `verifyReceipt()` into split `sign` / `verify` CLI commands with password-encrypted charity keys (`crypto_pwhash` + `crypto_secretbox`).
 2. **Short Term:** Implement the local SQLite Claimed-ID store (`T-11`) with atomic `UNIQUE` enforcement and complete `donorName` NFC normalization.
 3. **Long Term (External / Production):** Establish a trusted charity public-key registry (PKI/revocation), evaluate keyed-hash Supabase synchronization for multi-node verification, and add X25519 + AEAD encryption if donor confidentiality is mandated.
 

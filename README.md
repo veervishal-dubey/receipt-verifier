@@ -26,9 +26,12 @@ receipt-verifier/
 ├── src/
 │   ├── main.cpp             # Ed25519 keygen, detached sign, verify & PoC tamper demo
 │   ├── receipt.hpp          # Receipt struct and encodeReceipt() declaration
-│   └── receipt.cpp          # CR-v1 canonical binary encoder
+│   ├── receipt.cpp          # CR-v1 canonical binary encoder
+│   ├── verify.hpp           # VerifyResult & verifyReceipt() declaration (feature/verification)
+│   └── verify.cpp           # Offline CR-v1 Ed25519 verification logic (feature/verification)
 ├── tests/
-│   └── testEncoding.cpp     # Unit checks for CR-v1 prefix, determinism, boundaries & errors
+│   ├── testEncoding.cpp     # Unit checks for CR-v1 prefix, determinism, boundaries & errors
+│   └── testVerify.cpp       # Valid receipt, wrong-key & 7-field tamper tests (feature/verification)
 └── README.md
 ```
 
@@ -67,6 +70,12 @@ g++ -std=c++17 -Wall -Wextra src/main.cpp -o build/receipt_demo -lsodium
 ```bash
 g++ -std=c++17 -Wall -Wextra -Isrc src/receipt.cpp tests/testEncoding.cpp -o build/test_encoding -lsodium
 ./build/test_encoding
+```
+
+### Build & Run the Verification & 7-Field Tamper Tests (`feature/verification` branch)
+```bash
+g++ -std=c++17 -Wall -Wextra -Isrc src/receipt.cpp src/verify.cpp tests/testVerify.cpp -o build/test_verify -lsodium
+./build/test_verify
 ```
 
 ---
