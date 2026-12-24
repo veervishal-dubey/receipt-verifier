@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: unforged
+      POSTGRES_PASSWORD: unforged_dev_password
+      POSTGRES_DB: unforged
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U unforged"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg2://unforged:unforged_dev_password@db:5432/unforged
+      JWT_SECRET: change-me-in-production-32-byte-secret
+      CLAIM_HMAC_KEY: change-me-in-production-32-byte-hmac-key
+      CORS_ORIGINS: http://localhost:5173,http://localhost:8080
+    volumes:
+      - keydata:/var/lib/unforged/keys
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+  keydata:
